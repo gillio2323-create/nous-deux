@@ -632,7 +632,7 @@ header{gap:.5rem}
   </div>
   <input id="gifFichier" type="file" accept="image/gif" class="cache">
   <input id="stkFichiers" type="file" accept="image/webp,image/png,image/gif,.webp,.png,.gif,.zip,application/zip" multiple class="cache">
-  <input id="stkZipFichier" type="file" accept=".zip,application/zip,application/x-zip-compressed,application/octet-stream" class="cache">
+  <input id="stkZipFichier" type="file" class="cache">
   <div id="gifPuces"></div>
   <div id="gifProg"></div>
   <div id="gifGrille"></div>
@@ -1113,7 +1113,7 @@ if(DEMO)$('#bandeauDemo').classList.remove('cache');
 const trouve=(obj,e)=>{const k=Object.keys(obj).find(k=>k.toLowerCase()===e);return k?obj[k]:null};
 const nom=e=>trouve(CONFIG.personnes,e)||'?';
 // ---------- Mises à jour : nouvelle version => reconnexion obligatoire ----------
-const VERSION_APP='2026-12-11-8';
+const VERSION_APP='2026-12-11-9';
 let versionVue=null;try{versionVue=localStorage.getItem('nd-version')}catch(_){}
 const majImposee=!DEMO&&versionVue!==VERSION_APP;
 async function verifierMaj(){
@@ -1568,7 +1568,7 @@ const chargerJSZip=()=>jszipPromesse||(jszipPromesse=new Promise((ok,ko)=>{if(wi
   const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';sc.integrity='sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG';sc.crossOrigin='anonymous';
   sc.onload=()=>ok(window.JSZip);sc.onerror=()=>{jszipPromesse=null;ko(new Error('ZIP illisible'))};document.head.appendChild(sc)}));
 // Limites de sécurité pour les archives (protection contre les ZIP piégés ou démesurés)
-const ZIP_MAX_MO=100,ZIP_MAX_FICHIERS=500,ZIP_MAX_DECOMPRESSE_MO=300;
+const ZIP_MAX_MO=400,ZIP_MAX_FICHIERS=5000,ZIP_MAX_DECOMPRESSE_MO=400;
 let stkLot=[],stkAnnule=false,stkEnCours=false;
 const nomPropre=n=>String(n||'').split(/[\\/]/).pop().replace(/[\u0000-\u001f<>:"|?*]/g,'').slice(0,80)||'sticker';
 const estSysteme=chemin=>/(^|\/)(__MACOSX|\.Trashes|\.Spotlight-V100|\.fseventsd)\//i.test(chemin)||/(^|\/)(\._[^/]*|\.DS_Store|Thumbs\.db|desktop\.ini)$/i.test(chemin)||/(^|\/)\.[^/]+$/.test(chemin);
@@ -1592,17 +1592,19 @@ async function lireZip(f,dejaVus,refus){
   try{zip=await Z.loadAsync(f)}catch(_){refus.push({nom:nomPropre(f.name),erreur:'archive ZIP illisible ou protégée'});return []}
   const entrees=Object.values(zip.files).filter(z=>!z.dir);
   if(entrees.length>ZIP_MAX_FICHIERS){refus.push({nom:nomPropre(f.name),erreur:`trop de fichiers dans l'archive (${entrees.length}, max ${ZIP_MAX_FICHIERS})`});return []}
-  let total=0;const out=[];
+  let total=0;const out=[],ignores={};
   for(const z of entrees){
     const chemin=String(z.name||'');
     if(estSysteme(chemin))continue; // fichiers système : ignorés en silence
-    if(!/\.(webp|png|gif)$/i.test(chemin)){refus.push({nom:nomPropre(chemin),erreur:'type de fichier non pris en charge'});continue}
+    if(!/\.(webp|png|gif)$/i.test(chemin)){const ext=(/\.([a-z0-9]{1,6})$/i.exec(chemin)?.[1]||'sans extension').toLowerCase();ignores[ext]=(ignores[ext]||0)+1;continue}
     const taille=Number(z._data?.uncompressedSize)||0;
     if(taille>STICKER_MAX_MO*1048576){refus.push({nom:nomPropre(chemin),erreur:`trop lourd une fois décompressé (${(taille/1048576).toFixed(1)} Mo)`});continue}
     total+=taille;if(total>ZIP_MAX_DECOMPRESSE_MO*1048576){refus.push({nom:nomPropre(f.name),erreur:`contenu décompressé trop volumineux (max ${ZIP_MAX_DECOMPRESSE_MO} Mo) : lecture arrêtée`});break}
     let blob;try{blob=await z.async('blob')}catch(_){refus.push({nom:nomPropre(chemin),erreur:'fichier abîmé dans l\'archive'});continue}
     if(blob.size>STICKER_MAX_MO*1048576){refus.push({nom:nomPropre(chemin),erreur:'trop lourd une fois décompressé'});continue}
     out.push(await preparerFichier(chemin,blob,dejaVus))}
+  const nbIg=Object.values(ignores).reduce((a,b)=>a+b,0);
+  if(nbIg)refus.push({nom:`${nbIg} fichier${nbIg>1?'s':''} (${Object.entries(ignores).sort((a,b)=>b[1]-a[1]).map(([e,n])=>`${n} .${e}`).join(', ')})`,erreur:'ignorés : ce ne sont pas des stickers (photos, vidéos, vocaux, texte…)'});
   if(!entrees.some(z=>/\.(webp|png|gif)$/i.test(z.name)&&!estSysteme(z.name)))refus.push({nom:nomPropre(f.name),erreur:'aucun sticker trouvé dans cette archive'});
   return out}
 function majSelection(){

@@ -104,7 +104,7 @@ async def main():
     t('ZIP : WebP animé reconnu comme animé',lab[0]=='animé' and 'WEBP' in lab and 'PNG' in lab)
     ref=await pg.text_content('#stkRefusListe')
     t('ZIP : fichiers système ignorés (__MACOSX, ._, .DS_Store)','._STK' not in ref and 'DS_Store' not in ref)
-    t('ZIP : refus expliqués (texte, faux WebP, fichier trop lourd)','notes.txt : type de fichier non pris en charge' in ref and 'faux.webp : format réel' in ref and 'enorme.png : trop lourd' in ref)
+    t('ZIP : refus expliqués (texte, faux WebP, fichier trop lourd)','1 .txt' in ref and 'faux.webp : format réel' in ref and 'enorme.png : trop lourd' in ref)
     t('ZIP : chemin piégé (../) neutralisé, seul le nom est gardé','evil' not in ''.join(await pg.eval_on_selector_all('#gifLot img','e=>e.map(x=>x.alt)')))
     await pg.screenshot(path='/tmp/ui-5-zip.png')
     await pg.locator('#gifLot .el').nth(1).click();await pg.wait_for_timeout(200)
