@@ -372,6 +372,15 @@ nav button.actif::before{content:"";position:absolute;top:0;left:25%;right:25%;h
 #gifLot .el{position:relative;aspect-ratio:1;border-radius:12px;background:var(--verre);display:flex;align-items:center;justify-content:center;overflow:hidden}
 #gifLot .el img{max-width:100%;max-height:100%;object-fit:contain}
 #gifLot .el.ko{outline:2px solid #ff9aa8}
+#gifLot .el{cursor:pointer;transition:opacity .15s}
+#gifLot .el.off{opacity:.35}
+#gifLot .el .coche{position:absolute;top:3px;right:3px;width:1.2rem;height:1.2rem;border-radius:50%;background:var(--rose);color:#1a1030;font-size:.7rem;display:flex;align-items:center;justify-content:center;font-weight:700}
+#gifLot .el.off .coche{background:rgba(0,0,0,.55);color:transparent;border:1px solid #fff}
+#stkSel{display:flex;gap:.5rem;align-items:center;justify-content:center;font-size:.8rem;color:var(--doux)}
+#stkSel button{padding:.25rem .7rem;border-radius:999px;border:1px solid var(--trait);background:var(--verre);color:inherit;font:inherit;font-size:.78rem}
+#stkRefus{width:100%;max-width:360px;max-height:16vh;overflow-y:auto;font-size:.72rem;color:#ff9aa8;line-height:1.45;display:none}
+#stkRefus summary{cursor:pointer;color:var(--doux)}
+#stkZip{flex:none;padding:.6rem .8rem;border-radius:999px;border:1px solid var(--trait);background:var(--verre);color:inherit;font:inherit;font-size:.82rem;white-space:nowrap}
 #gifLot .el small{position:absolute;bottom:2px;left:2px;right:2px;font-size:.6rem;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;padding:1px 3px;text-align:center}
 #gifAdulte p{color:var(--doux);font-size:.9rem;line-height:1.5;max-width:320px}
 #feuilleMsg .feuille{width:100%;background:var(--nuit2);border-radius:26px 26px 0 0;padding:1rem 1rem calc(var(--bas) + 1rem);animation:monte .3s}
@@ -619,9 +628,11 @@ header{gap:.5rem}
   <div class="gifLigne">
     <input id="gifRecherche" type="search" placeholder="Chercher un GIF…" enterkeyhint="search" autocomplete="off">
     <button id="gifImport" type="button">🖼️ Importer</button>
+    <button id="stkZip" type="button" class="cache">🗜️ Importer une archive ZIP</button>
   </div>
   <input id="gifFichier" type="file" accept="image/gif" class="cache">
   <input id="stkFichiers" type="file" accept="image/webp,image/png,image/gif,.webp,.png,.gif,.zip,application/zip" multiple class="cache">
+  <input id="stkZipFichier" type="file" accept=".zip,application/zip,application/x-zip-compressed,application/octet-stream" class="cache">
   <div id="gifPuces"></div>
   <div id="gifProg"></div>
   <div id="gifGrille"></div>
@@ -634,7 +645,9 @@ header{gap:.5rem}
   </div>
   <div id="stkLotVue" style="position:absolute;inset:0;z-index:2;display:none;flex-direction:column;align-items:center;justify-content:center;gap:.8rem;padding:1.2rem 1rem calc(var(--bas) + 1rem);background:var(--nuit2)">
     <h3 style="margin:0" id="stkLotTitre">Stickers à importer</h3>
+    <div id="stkSel" style="display:none"><span id="stkSelNb"></span><button type="button" id="stkTout">Tout sélectionner</button><button type="button" id="stkAucun">Aucun</button></div>
     <div id="gifLot"></div>
+    <details id="stkRefus"><summary id="stkRefusTitre"></summary><div id="stkRefusListe"></div></details>
     <div class="info" id="stkLotInfo" style="font-size:.8rem;color:var(--doux);text-align:center"></div>
     <div style="height:4px;width:100%;max-width:360px;border-radius:4px;background:var(--verre)"><div id="stkLotProg" style="height:100%;width:0;border-radius:4px;background:linear-gradient(90deg,var(--rose),var(--lav));transition:width .2s"></div></div>
     <div class="actions-carte" style="display:flex;gap:.6rem;width:100%;max-width:340px"><button class="petit-btn" id="stkLotAnnuler" style="flex:1">Annuler</button><button class="petit-btn plein" id="stkLotOk" style="flex:1">Importer</button></div>
@@ -1100,7 +1113,7 @@ if(DEMO)$('#bandeauDemo').classList.remove('cache');
 const trouve=(obj,e)=>{const k=Object.keys(obj).find(k=>k.toLowerCase()===e);return k?obj[k]:null};
 const nom=e=>trouve(CONFIG.personnes,e)||'?';
 // ---------- Mises à jour : nouvelle version => reconnexion obligatoire ----------
-const VERSION_APP='2026-12-11-7';
+const VERSION_APP='2026-12-11-8';
 let versionVue=null;try{versionVue=localStorage.getItem('nd-version')}catch(_){}
 const majImposee=!DEMO&&versionVue!==VERSION_APP;
 async function verifierMaj(){
@@ -1508,7 +1521,7 @@ function choisirOnglet(o){
   gifOnglet=o;$('#gifOnglets').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.o===o));
   const fr=FOURNISSEURS[ONGLET_FOURNISSEUR[o]];
   $('#gifRecherche').style.display=fr.chercher?'':'none';$('#gifSource').textContent=fr.source;
-  $('#gifImport').textContent=o==='stickers'?'📥 Importer':'🖼️ Importer';
+  $('#gifImport').textContent=o==='stickers'?'📥 Fichiers':'🖼️ Importer';$('#stkZip').classList.toggle('cache',o!=='stickers');
   gifG().classList.toggle('stickers',o==='stickers');
   afficherPuces();
   if(o==='stickers'){gifReq++;if(!stickersStop)stickersStop=DB.ecouterStickers(l=>{stickers=l;afficherStickers()});afficherStickers()}
@@ -1554,45 +1567,95 @@ let jszipPromesse=null;
 const chargerJSZip=()=>jszipPromesse||(jszipPromesse=new Promise((ok,ko)=>{if(window.JSZip)return ok(window.JSZip);
   const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';sc.integrity='sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG';sc.crossOrigin='anonymous';
   sc.onload=()=>ok(window.JSZip);sc.onerror=()=>{jszipPromesse=null;ko(new Error('ZIP illisible'))};document.head.appendChild(sc)}));
+// Limites de sécurité pour les archives (protection contre les ZIP piégés ou démesurés)
+const ZIP_MAX_MO=100,ZIP_MAX_FICHIERS=500,ZIP_MAX_DECOMPRESSE_MO=300;
 let stkLot=[],stkAnnule=false,stkEnCours=false;
-async function preparerFichier(nomF,blob){
+const nomPropre=n=>String(n||'').split(/[\\/]/).pop().replace(/[\u0000-\u001f<>:"|?*]/g,'').slice(0,80)||'sticker';
+const estSysteme=chemin=>/(^|\/)(__MACOSX|\.Trashes|\.Spotlight-V100|\.fseventsd)\//i.test(chemin)||/(^|\/)(\._[^/]*|\.DS_Store|Thumbs\.db|desktop\.ini)$/i.test(chemin)||/(^|\/)\.[^/]+$/.test(chemin);
+async function empreinteFichier(blob){const h=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('')}
+async function preparerFichier(nomF,blob,dejaVus){
+  const nom=nomPropre(nomF);
+  if(blob.size>STICKER_MAX_MO*1048576)return {nom,erreur:`trop lourd (${(blob.size/1048576).toFixed(1)} Mo, max ${STICKER_MAX_MO} Mo)`};
+  if(!blob.size)return {nom,erreur:'fichier vide'};
   const o=new Uint8Array(await blob.slice(0,4096).arrayBuffer());const fmt=formatImage(o);
-  if(!fmt)return {nom:nomF,erreur:'format non reconnu'};
-  if(blob.size>STICKER_MAX_MO*1048576)return {nom:nomF,erreur:`trop lourd (${(blob.size/1048576).toFixed(1)} Mo)`};
-  const type='image/'+fmt;const f=new File([blob],nomF.replace(/\.[^.]*$/,'')+'.'+fmt,{type});f.dossier='stickers';
-  return {nom:nomF,fichier:f,format:fmt,anime:fmt==='gif'||(fmt==='webp'&&webpAnime(o)),url:URL.createObjectURL(f)}}
-$('#stkFichiers').onchange=async e=>{
-  const lst=[...e.target.files];e.target.value="";if(!lst.length)return;
-  stkLot=[];$('#stkLotProg').style.width='0';$('#stkLotOk').disabled=true;$('#gifLot').innerHTML='<div style="grid-column:1/-1;text-align:center;color:var(--doux)">Lecture…</div>';
+  if(!fmt)return {nom,erreur:'format réel non pris en charge (WebP, PNG ou GIF attendu)'};
+  const hash=await empreinteFichier(blob);
+  if(dejaVus.has(hash))return {nom,erreur:'doublon (déjà importé ou présent deux fois)'};
+  dejaVus.add(hash);
+  const type='image/'+fmt;const f=new File([blob],nom.replace(/\.[^.]*$/,'')+'.'+fmt,{type});f.dossier='stickers';
+  return {nom,fichier:f,format:fmt,anime:fmt==='gif'||(fmt==='webp'&&webpAnime(o)),url:URL.createObjectURL(f),hash,sel:true}}
+async function lireZip(f,dejaVus,refus){
+  if(f.size>ZIP_MAX_MO*1048576){refus.push({nom:nomPropre(f.name),erreur:`archive trop lourde (${(f.size/1048576).toFixed(0)} Mo, max ${ZIP_MAX_MO} Mo)`});return []}
+  const sig=new Uint8Array(await f.slice(0,4).arrayBuffer());
+  if(!(sig[0]===0x50&&sig[1]===0x4b)){refus.push({nom:nomPropre(f.name),erreur:'ce fichier n\'est pas une archive ZIP'});return []}
+  const Z=await chargerJSZip();let zip;
+  try{zip=await Z.loadAsync(f)}catch(_){refus.push({nom:nomPropre(f.name),erreur:'archive ZIP illisible ou protégée'});return []}
+  const entrees=Object.values(zip.files).filter(z=>!z.dir);
+  if(entrees.length>ZIP_MAX_FICHIERS){refus.push({nom:nomPropre(f.name),erreur:`trop de fichiers dans l'archive (${entrees.length}, max ${ZIP_MAX_FICHIERS})`});return []}
+  let total=0;const out=[];
+  for(const z of entrees){
+    const chemin=String(z.name||'');
+    if(estSysteme(chemin))continue; // fichiers système : ignorés en silence
+    if(!/\.(webp|png|gif)$/i.test(chemin)){refus.push({nom:nomPropre(chemin),erreur:'type de fichier non pris en charge'});continue}
+    const taille=Number(z._data?.uncompressedSize)||0;
+    if(taille>STICKER_MAX_MO*1048576){refus.push({nom:nomPropre(chemin),erreur:`trop lourd une fois décompressé (${(taille/1048576).toFixed(1)} Mo)`});continue}
+    total+=taille;if(total>ZIP_MAX_DECOMPRESSE_MO*1048576){refus.push({nom:nomPropre(f.name),erreur:`contenu décompressé trop volumineux (max ${ZIP_MAX_DECOMPRESSE_MO} Mo) : lecture arrêtée`});break}
+    let blob;try{blob=await z.async('blob')}catch(_){refus.push({nom:nomPropre(chemin),erreur:'fichier abîmé dans l\'archive'});continue}
+    if(blob.size>STICKER_MAX_MO*1048576){refus.push({nom:nomPropre(chemin),erreur:'trop lourd une fois décompressé'});continue}
+    out.push(await preparerFichier(chemin,blob,dejaVus))}
+  if(!entrees.some(z=>/\.(webp|png|gif)$/i.test(z.name)&&!estSysteme(z.name)))refus.push({nom:nomPropre(f.name),erreur:'aucun sticker trouvé dans cette archive'});
+  return out}
+function majSelection(){
+  const bons=stkLot.filter(x=>x.fichier),choisis=bons.filter(x=>x.sel).length;
+  $('#stkSel').style.display=bons.length>1?'flex':'none';$('#stkSelNb').textContent=`${choisis}/${bons.length} sélectionné${choisis>1?'s':''}`;
+  $('#stkLotOk').disabled=!choisis||stkEnCours;$('#stkLotOk').textContent=choisis?`Importer ${choisis}`:'Importer';
+  $('#gifLot').querySelectorAll('.el[data-i]').forEach(d=>d.classList.toggle('off',!stkLot[+d.dataset.i].sel))}
+function afficherLot(refus){
+  const bons=stkLot.filter(x=>x.fichier);const tousRefus=[...refus,...stkLot.filter(x=>x.erreur)];
+  $('#gifLot').innerHTML='';
+  stkLot.forEach((x,i)=>{if(!x.fichier)return;const d=document.createElement('div');d.className='el';d.dataset.i=i;
+    const im=document.createElement('img');im.src=x.url;im.alt=x.nom;d.appendChild(im);
+    const c=document.createElement('span');c.className='coche';c.textContent='✓';d.appendChild(c);
+    const sm=document.createElement('small');sm.textContent=x.anime?'animé':x.format.toUpperCase();d.appendChild(sm);
+    d.onclick=()=>{if(stkEnCours)return;x.sel=!x.sel;majSelection()};$('#gifLot').appendChild(d)});
+  if(!bons.length)$('#gifLot').innerHTML='<div style="grid-column:1/-1;text-align:center;color:var(--doux)">Aucun sticker valide à importer.</div>';
+  $('#stkLotTitre').textContent=bons.length?`${bons.length} sticker${bons.length>1?'s':''} trouvé${bons.length>1?'s':''}`:'Aucun sticker valide';
+  $('#stkRefus').style.display=tousRefus.length?'block':'none';$('#stkRefus').open=!bons.length;
+  $('#stkRefusTitre').textContent=`${tousRefus.length} fichier${tousRefus.length>1?'s':''} refusé${tousRefus.length>1?'s':''} — voir pourquoi`;
+  $('#stkRefusListe').innerHTML=tousRefus.map(x=>`<div>• ${esc(x.nom)} : ${esc(x.erreur)}</div>`).join('');
+  $('#stkLotInfo').textContent=`Touche un sticker pour le retirer de la sélection · animations et transparence conservées · max ${STICKER_MAX_MO} Mo par sticker`;
+  majSelection()}
+async function ouvrirLot(lst){
+  if(!lst.length)return;
+  stkLot=[];$('#stkLotProg').style.width='0';$('#stkLotOk').disabled=true;$('#stkSel').style.display='none';$('#stkRefus').style.display='none';
+  $('#gifLot').innerHTML='<div style="grid-column:1/-1;text-align:center;color:var(--doux)">Lecture…</div>';$('#stkLotTitre').textContent='Analyse des fichiers…';
   $('#stkLotVue').style.display='flex';$('#stkLotInfo').textContent='';
-  try{
-    for(const f of lst){
-      if(/\.zip$/i.test(f.name)||f.type==='application/zip'||f.type==='application/x-zip-compressed'){
-        const Z=await chargerJSZip();const zip=await Z.loadAsync(f);const els=Object.values(zip.files).filter(z=>!z.dir&&/\.(webp|png|gif)$/i.test(z.name)&&!/(^|\/)__MACOSX\//.test(z.name)).slice(0,200);
-        if(!els.length)stkLot.push({nom:f.name,erreur:'aucun sticker dans ce ZIP'});
-        for(const z of els)stkLot.push(await preparerFichier(z.name.split('/').pop(),await z.async('blob')))}
-      else stkLot.push(await preparerFichier(f.name,f))}
-  }catch(err){stkLot.push({nom:'archive',erreur:String(err?.message||err)})}
-  const bons=stkLot.filter(x=>x.fichier),mauvais=stkLot.length-bons.length;
-  $('#gifLot').innerHTML='';stkLot.forEach(x=>{const d=document.createElement('div');d.className='el'+(x.erreur?' ko':'');
-    if(x.url){const im=document.createElement('img');im.src=x.url;d.appendChild(im)}
-    const sm=document.createElement('small');sm.textContent=x.erreur||(x.anime?'animé':x.format.toUpperCase());d.appendChild(sm);$('#gifLot').appendChild(d)});
-  $('#stkLotTitre').textContent=bons.length?`${bons.length} sticker${bons.length>1?'s':''} à importer`:'Aucun sticker valide';
-  $('#stkLotInfo').textContent=mauvais?`${mauvais} fichier${mauvais>1?'s':''} ignoré${mauvais>1?'s':''} (format ou taille). Max ${STICKER_MAX_MO} Mo par sticker.`:`Transparence et animations conservées · max ${STICKER_MAX_MO} Mo par sticker`;
-  $('#stkLotOk').disabled=!bons.length;$('#stkLotOk').textContent='Importer'};
+  if(!stickersStop)stickersStop=DB.ecouterStickers(l=>{stickers=l;afficherStickers()});
+  const dejaVus=new Set(stickers.map(x=>x.empreinte).filter(Boolean)),refus=[];
+  try{for(const f of lst){
+      if(/\.zip$/i.test(f.name)||/zip/.test(f.type))stkLot.push(...await lireZip(f,dejaVus,refus));
+      else stkLot.push(await preparerFichier(f.name,f,dejaVus))}}
+  catch(err){refus.push({nom:'import',erreur:String(err?.message||err)})}
+  afficherLot(refus)}
+$('#stkFichiers').onchange=e=>{const lst=[...e.target.files];e.target.value='';ouvrirLot(lst)};
+$('#stkZip').onclick=()=>$('#stkZipFichier').click();
+$('#stkZipFichier').onchange=e=>{const lst=[...e.target.files];e.target.value='';ouvrirLot(lst)};
+$('#stkTout').onclick=()=>{stkLot.forEach(x=>{if(x.fichier)x.sel=true});majSelection()};
+$('#stkAucun').onclick=()=>{stkLot.forEach(x=>{if(x.fichier)x.sel=false});majSelection()};
 function fermerLot(){stkLot.forEach(x=>x.url&&URL.revokeObjectURL(x.url));stkLot=[];$('#stkLotVue').style.display='none'}
 $('#stkLotAnnuler').onclick=()=>{if(stkEnCours){stkAnnule=true;$('#stkLotAnnuler').textContent='Arrêt…';return}fermerLot()};
 $('#stkLotOk').onclick=async()=>{
-  const bons=stkLot.filter(x=>x.fichier);if(!bons.length||stkEnCours)return;
-  stkEnCours=true;stkAnnule=false;$('#stkLotOk').disabled=true;let faits=0,echecs=0;
-  for(const x of bons){if(stkAnnule)break;
-    $('#stkLotInfo').textContent=`Import ${faits+echecs+1}/${bons.length}…`;
-    try{const r=await DB.uploader(x.fichier,p=>$('#stkLotProg').style.width=((faits+echecs+p/100)/bons.length*100)+'%');
-      await DB.ajouterSticker({url:r.url,par:MOI,format:x.format,anime:x.anime,taille:x.fichier.size,nom:x.nom.slice(0,80)});faits++}
-    catch(err){echecs++;console.error(err)}
-    $('#stkLotProg').style.width=((faits+echecs)/bons.length*100)+'%'}
+  const choisis=stkLot.filter(x=>x.fichier&&x.sel);if(!choisis.length||stkEnCours)return;
+  stkEnCours=true;stkAnnule=false;$('#stkLotOk').disabled=true;let faits=0,echecs=0;const erreurs=[];
+  for(const x of choisis){if(stkAnnule)break;
+    $('#stkLotInfo').textContent=`Import ${faits+echecs+1}/${choisis.length}…`;
+    try{const r=await DB.uploader(x.fichier,p=>$('#stkLotProg').style.width=((faits+echecs+p/100)/choisis.length*100)+'%');
+      await DB.ajouterSticker({url:r.url,par:MOI,format:x.format,anime:x.anime,taille:x.fichier.size,nom:x.nom,empreinte:x.hash});faits++}
+    catch(err){echecs++;erreurs.push(`${x.nom} : ${err?.message||err}`);console.error(err)}
+    $('#stkLotProg').style.width=((faits+echecs)/choisis.length*100)+'%'}
   stkEnCours=false;$('#stkLotAnnuler').textContent='Annuler';
   toast(stkAnnule?`Import arrêté : ${faits} sticker${faits>1?'s':''} ajouté${faits>1?'s':''}`:echecs?`${faits} ajouté${faits>1?'s':''}, ${echecs} en échec 😢`:`✨ ${faits} sticker${faits>1?'s':''} ajouté${faits>1?'s':''}`);
+  if(echecs&&!stkAnnule){$('#stkRefus').style.display='block';$('#stkRefus').open=true;$('#stkRefusTitre').textContent=`${echecs} envoi${echecs>1?'s':''} en échec`;$('#stkRefusListe').innerHTML=erreurs.map(t=>`<div>• ${esc(t)}</div>`).join('');majSelection();return}
   fermerLot();if(gifOnglet!=='stickers')choisirOnglet('stickers')};
 $('#gifFichier').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
