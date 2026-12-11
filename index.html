@@ -333,6 +333,17 @@ nav button.actif::before{content:"";position:absolute;top:0;left:25%;right:25%;h
 .reac{display:flex;gap:1px;align-items:center}
 #feuilleMsg{position:fixed;inset:0;z-index:48;display:none;align-items:flex-end;background:rgba(0,0,0,.45)}
 #feuilleMsg.actif{display:flex}
+#panneauGif{position:fixed;inset:0;z-index:47;display:none;align-items:flex-end;background:rgba(0,0,0,.45)}
+#panneauGif.actif{display:flex}
+#panneauGif .feuille{width:100%;max-height:78vh;display:flex;flex-direction:column;background:var(--nuit2);border-radius:26px 26px 0 0;padding:1rem 1rem calc(var(--bas) + .8rem);animation:monte .3s}
+#gifRecherche{width:100%;padding:.7rem 1rem;border-radius:999px;border:1px solid var(--trait);background:var(--verre);color:inherit;font:inherit;outline:none}
+#gifPuces{display:flex;gap:.4rem;overflow-x:auto;scrollbar-width:none;padding:.6rem 0 .5rem;flex:none}
+#gifPuces button{flex:none;padding:.35rem .8rem;border-radius:999px;border:1px solid var(--trait);background:var(--verre);color:inherit;font:inherit;font-size:.85rem;white-space:nowrap}
+#gifPuces button.on{background:var(--rose,#ff5c8a);border-color:transparent}
+#gifGrille{flex:1;overflow-y:auto;columns:2;column-gap:.4rem;min-height:30vh}
+#gifGrille img{width:100%;display:block;border-radius:12px;margin-bottom:.4rem;break-inside:avoid;cursor:pointer;background:var(--verre)}
+#gifGrille .vide{column-span:all;text-align:center;color:var(--doux);padding:2rem 0}
+.gifSource{text-align:center;font-size:.7rem;color:var(--doux);margin-top:.4rem}
 #feuilleMsg .feuille{width:100%;background:var(--nuit2);border-radius:26px 26px 0 0;padding:1rem 1rem calc(var(--bas) + 1rem);animation:monte .3s}
 #feuilleMsg .apercu{font-size:.88rem;color:var(--doux);text-align:center;margin-bottom:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .emojis-reac{display:flex;justify-content:space-around;background:var(--verre);border-radius:999px;padding:.4rem;margin-bottom:.9rem}
@@ -460,6 +471,7 @@ header{gap:.5rem}
       <div id="reponseBarre" class="cache"><div class="cit"><b id="rbNom"></b><span id="rbTexte"></span></div><button id="rbFermer" aria-label="Annuler la réponse">✕</button></div>
       <div class="saisie">
         <button class="rond" id="joindre" aria-label="Photo ou vidéo">📎</button>
+        <button class="rond" id="btnGif" aria-label="Envoyer un GIF" style="font-size:.78rem;font-weight:800;letter-spacing:.02em">GIF</button>
         <input type="file" id="fichier" accept="image/*,video/*" class="cache">
         <textarea id="texte" rows="1" placeholder="Écris-lui quelque chose de doux…"></textarea>
         <button class="rond envoi" id="envoyer" aria-label="Envoyer ou enregistrer un vocal">🎙️</button>
@@ -567,6 +579,12 @@ header{gap:.5rem}
   <p style="text-align:center;color:var(--doux);font-size:.78rem;margin-top:.9rem">Le thème s'applique sur ce téléphone.</p></div></div>
 
 <!-- ACTIONS SUR UN MESSAGE -->
+<div id="panneauGif"><div class="feuille">
+  <input id="gifRecherche" type="search" placeholder="Chercher un GIF… (bisou, câlin, sexy…)" enterkeyhint="search">
+  <div id="gifPuces"></div>
+  <div id="gifGrille"></div>
+  <div class="gifSource">GIFs fournis par GIPHY · appuie sur un GIF pour l'envoyer</div>
+</div></div>
 <div id="feuilleMsg"><div class="feuille">
   <div class="apercu" id="fmApercu"></div>
   <div class="emojis-reac" id="fmEmojis"></div>
@@ -990,7 +1008,7 @@ if(DEMO)$('#bandeauDemo').classList.remove('cache');
 const trouve=(obj,e)=>{const k=Object.keys(obj).find(k=>k.toLowerCase()===e);return k?obj[k]:null};
 const nom=e=>trouve(CONFIG.personnes,e)||'?';
 // ---------- Mises à jour : nouvelle version => reconnexion obligatoire ----------
-const VERSION_APP='2026-12-11-2';
+const VERSION_APP='2026-12-11-3';
 let versionVue=null;try{versionVue=localStorage.getItem('nd-version')}catch(_){}
 const majImposee=!DEMO&&versionVue!==VERSION_APP;
 async function verifierMaj(){
@@ -1198,7 +1216,7 @@ function finGlisse(){
 
 /* ---------- Répondre à un message ---------- */
 let reponseA=null;
-const apercuMsg=m=>m.texte?m.texte.slice(0,90):m.media?.type==='audio'?'🎙️ Message vocal':m.media?.type==='video'?'🎬 Vidéo':m.media?.dessin?'🎨 Dessin':m.media?'📷 Photo':'';
+const apercuMsg=m=>m.texte?m.texte.slice(0,90):m.media?.type==='audio'?'🎙️ Message vocal':m.media?.type==='video'?'🎬 Vidéo':m.media?.dessin?'🎨 Dessin':m.media?.gif?'🎞️ GIF':m.media?'📷 Photo':'';
 function preparerReponse(id){
   const m=messages.find(x=>x.id===id);if(!m||m.plan||m.supprime)return;
   reponseA={id:m.id,de:m.de,apercu:apercuMsg(m)};
@@ -1342,6 +1360,37 @@ async function envoyerTexte(){
   $('#rapides').appendChild(b);
 });
 $('#joindre').onclick=()=>$('#fichier').click();
+// ---------- GIFs (GIPHY) ----------
+const GIPHY_CLE='e49caPOCyQ7mEISnWs0GDcL3xdB7Jbm6';
+const GIF_PUCES=[['💋 Bisou','kiss'],['🔥 Baiser passionné','passionate kiss'],['🤗 Câlin','romantic hug'],['🖐️ Caresse','caress couple'],['😏 Sexy','sexy'],['💃 Danse sensuelle','sensual dance'],['🥵 Envie de toi','i want you'],['🛏️ Au lit','couple in bed'],['😘 Je t\'aime','i love you'],['🍑 Twerk','twerk'],['😈 Coquin','naughty'],['💞 Couple','romantic couple'],['🫦 Morsure','lip bite'],['🌙 Bonne nuit','good night kiss']];
+let gifReq=0;
+async function chargerGifs(q){
+  const g=$('#gifGrille'),n=++gifReq;g.innerHTML='<div class="vide">Chargement…</div>';
+  if(!GIPHY_CLE||GIPHY_CLE.startsWith('A_')){g.innerHTML='<div class="vide">Clé GIPHY manquante.</div>';return}
+  const u=q?`https://api.giphy.com/v1/gifs/search?api_key=${GIPHY_CLE}&q=${encodeURIComponent(q)}&limit=40&rating=r&lang=fr`
+           :`https://api.giphy.com/v1/gifs/trending?api_key=${GIPHY_CLE}&limit=40&rating=r`;
+  try{const d=await fetch(u).then(r=>r.json());if(n!==gifReq)return;
+    const l=(d.data||[]).filter(x=>x.images?.fixed_width?.url);
+    if(!l.length){g.innerHTML='<div class="vide">Aucun GIF trouvé 🙈</div>';return}
+    g.innerHTML='';l.forEach(x=>{const im=document.createElement('img');im.loading='lazy';im.alt=x.title||'GIF';
+      im.src=x.images.fixed_width.url;
+      im.onclick=()=>{const src=(x.images.downsized_medium||x.images.downsized||x.images.original||x.images.fixed_width).url;
+        $('#panneauGif').classList.remove('actif');
+        DB.envoyer({de:MOI,media:{url:src,type:'image',gif:true}}).catch(err=>toast('GIF non envoyé 😢 '+(err?.code||'')));
+        const r=$('#btnGif').getBoundingClientRect();eclat(r.left+22,r.top,14)};
+      g.appendChild(im)})}
+  catch(_){if(n===gifReq)g.innerHTML='<div class="vide">Impossible de charger les GIFs, vérifie ta connexion.</div>'}
+}
+GIF_PUCES.forEach(([t,q])=>{const b=document.createElement('button');b.textContent=t;
+  b.onclick=()=>{$('#gifPuces').querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');$('#gifRecherche').value='';chargerGifs(q)};
+  $('#gifPuces').appendChild(b)});
+let gifMinuteur;
+$('#gifRecherche').oninput=e=>{clearTimeout(gifMinuteur);const q=e.target.value.trim();
+  $('#gifPuces').querySelectorAll('button').forEach(x=>x.classList.remove('on'));
+  gifMinuteur=setTimeout(()=>chargerGifs(q||'kiss'),400)};
+$('#btnGif').onclick=()=>{$('#panneauGif').classList.add('actif');
+  if(!$('#gifGrille').children.length){$('#gifPuces').firstChild.classList.add('on');chargerGifs('kiss')}};
+$('#panneauGif').onclick=e=>{if(e.target.id==='panneauGif')$('#panneauGif').classList.remove('actif')};
 $('#fichier').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   const md=await televerser(f,'#progMsg');if(md)DB.envoyer({de:MOI,media:{url:md.url,type:md.type}});
