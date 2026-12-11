@@ -1100,7 +1100,7 @@ if(DEMO)$('#bandeauDemo').classList.remove('cache');
 const trouve=(obj,e)=>{const k=Object.keys(obj).find(k=>k.toLowerCase()===e);return k?obj[k]:null};
 const nom=e=>trouve(CONFIG.personnes,e)||'?';
 // ---------- Mises à jour : nouvelle version => reconnexion obligatoire ----------
-const VERSION_APP='2026-12-11-6';
+const VERSION_APP='2026-12-11-7';
 let versionVue=null;try{versionVue=localStorage.getItem('nd-version')}catch(_){}
 const majImposee=!DEMO&&versionVue!==VERSION_APP;
 async function verifierMaj(){
@@ -1241,11 +1241,13 @@ const lienAudio=u=>/res\.cloudinary\.com/.test(u)?u.replace(/\.(webm|weba|ogg|og
 const fmtDuree=s=>{s=Math.max(0,Math.round(s||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 function htmlAudio(md){const barres=Array.from({length:28},(_,i)=>`<i style="height:${30+Math.abs(Math.sin(i*1.7+(md.duree||3)))*70}%"></i>`).join('');
   return `<div class="audio" data-audio="${esc(lienAudio(md.url))}" data-duree="${md.duree||0}"><button class="play">▶</button><div class="onde">${barres}</div><span class="duree">${fmtDuree(md.duree)}</span></div>`}
+// Les GIFs GIPHY passent par le relais pour s'afficher partout (iPhone compris)
+const viaRelais=u=>{const r=(CONFIG.notifications?.relais||'').replace(/\/$/,'');return r&&!/A_REMPLIR/.test(r)&&/^https:\/\/(media\d*|i)\.giphy\.com\//.test(u||'')?r+'/gp?u='+encodeURIComponent(u):u};
 function htmlMedia(md,cls='media'){
   if(md.type==='audio')return htmlAudio(md);
   return `<div class="${cls}${md.dessin?' dessin':''}${md.sticker?' sticker':''}" data-url="${esc(md.url)}" data-type="${md.type}">${md.type==='video'
     ?`<video src="${esc(md.url)}#t=0.1" playsinline muted preload="metadata"></video><span class="lect">▶</span>`
-    :`<img src="${esc(md.url)}" loading="lazy" alt="">`}</div>`;
+    :`<img src="${esc(viaRelais(md.url))}" loading="lazy" alt="">`}</div>`;
 }
 function afficherMessages(avant){
   const enBas=fil.scrollHeight-fil.scrollTop-fil.clientHeight<120;
@@ -1470,7 +1472,7 @@ const gifG=()=>$('#gifGrille');
 function gifMessage(t,err){gifG().innerHTML=`<div class="vide${err?' err':''}">${t}</div>`}
 function gifCase(g,{retirer}={}){
   const d=document.createElement('div');d.className='case';
-  const im=document.createElement('img');im.loading='lazy';im.decoding='async';im.alt=g.titre||'GIF';im.src=g.apercu||g.url;
+  const im=document.createElement('img');im.loading='lazy';im.decoding='async';im.alt=g.titre||'GIF';im.src=viaRelais(g.apercu||g.url);
   im.onerror=()=>d.remove();im.onclick=()=>gifOuvrirApercu({...g,source:g.source||'giphy'});d.appendChild(im);
   if(retirer){const x=document.createElement('button');x.className='retirer';x.textContent='✕';x.title='Retirer de la bibliothèque';
     x.onclick=async e=>{e.stopPropagation();if(!x.dataset.ok){x.dataset.ok='1';x.textContent='?';setTimeout(()=>{x.dataset.ok='';x.textContent='✕'},2500);return}
@@ -1521,7 +1523,7 @@ $('#gifRecherche').oninput=e=>{clearTimeout(gifMinuteur);const q=e.target.value.
   gifMinuteur=setTimeout(()=>chargerGifs(q),450)};
 // Aperçu avant envoi
 function gifOuvrirApercu(g){
-  gifChoix=g;$('#gifApercuImg').src=g.url;
+  gifChoix=g;$('#gifApercuImg').src=viaRelais(g.url);
   $('#gifApercuInfo').textContent=g.source==='sticker'?'Sticker':g.fichier?`${g.fichier.name||'GIF'} · ${(g.fichier.size/1048576).toFixed(1)} Mo`:g.source==='prive'?'Depuis votre bibliothèque privée':(g.titre||'GIF GIPHY');
   $('#gifGarderL').style.display=g.fichier?'flex':'none';$('#gifGarder').checked=gifOnglet==='prive';
   $('#gifEnvoyer').disabled=false;$('#gifEnvoyer').textContent='Envoyer 💌';$('#gifApercu').classList.add('actif')}

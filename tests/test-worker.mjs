@@ -32,6 +32,11 @@ r=await req('/giphy?q=danse%20sensuelle',{method:'GET',tok:'diovana'});t('recher
 r=await w.fetch(new Request(B+'/giphy?q=x',{headers:{'X-Id-Token':'gillio'}}),{...env,GIPHY_KEY:''});t('clé absente du relais → 503 explicite',r.status===503);
 r=await req('/giphy/etat',{method:'GET'});d=await r.json();t('état de la clé consultable sans la révéler',d.cle===true);
 
+// Affichage d'un GIF GIPHY via le relais
+r=await req('/gp?u='+encodeURIComponent('https://media0.giphy.com/media/ok/giphy.gif'),{method:'GET'});t('GIF GIPHY servi par le relais (affichage iPhone)',r.status===200&&r.headers.get('Content-Type')==='image/gif');
+r=await req('/gp?u='+encodeURIComponent('https://evil.com/x.gif'),{method:'GET'});t('relais d\'affichage limité à GIPHY → 400',r.status===400);
+r=await req('/gp?u='+encodeURIComponent('https://media.giphy.com/media/html/x.gif'),{method:'GET'});t('contenu non-image refusé → 404',r.status===404);
+
 // Import d'un GIF GIPHY dans R2
 r=await post('/gif',{source:'https://media2.giphy.com/media/ok/giphy.gif'},'gillio');d=await r.json();
 t('import GIF GIPHY → URL privée R2',r.status===200&&d.url.startsWith(B+'/m/gifs/'));

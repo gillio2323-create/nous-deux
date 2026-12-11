@@ -59,6 +59,17 @@ export default {
       return new Response(obj.body, { headers: h });
     }
 
+    // A ter) Afficher un GIF GIPHY via le relais (même origine que les photos : fiable sur iPhone)
+    if (req.method === 'GET' && url.pathname === '/gp') {
+      let src;
+      try { src = new URL(url.searchParams.get('u') || ''); } catch (_) { return new Response('adresse invalide', { status: 400, headers: cors }); }
+      if (src.protocol !== 'https:' || !/^(media\d*|i)\.giphy\.com$/.test(src.hostname)) return new Response('source non autorisée', { status: 400, headers: cors });
+      const r = await fetch(src.toString(), { headers: { Accept: 'image/gif,image/webp,image/*' }, cf: { cacheTtl: 86400, cacheEverything: true } });
+      const type = (r.headers.get('Content-Type') || '').split(';')[0].trim();
+      if (!r.ok || !type.startsWith('image/')) return new Response('GIF indisponible', { status: 404, headers: cors });
+      return new Response(r.body, { headers: { ...cors, 'Content-Type': type, 'Cache-Control': 'public, max-age=86400' } });
+    }
+
     // A bis) Recherche GIPHY via le relais (la clé reste secrète côté serveur)
     if (req.method === 'GET' && url.pathname === '/giphy/etat') return json({ cle: !!env.GIPHY_KEY });
     if (req.method === 'GET' && url.pathname === '/giphy') {
