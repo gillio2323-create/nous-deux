@@ -466,6 +466,7 @@ header{gap:.5rem}
 #menu button{display:block;width:100%;text-align:left;padding:.75rem .9rem;border-radius:10px;font-size:.92rem}
 #bandeauDemo{position:fixed;right:.6rem;top:calc(var(--haut) + .15rem);z-index:70;font-size:.58rem;letter-spacing:.1em;padding:.18rem .6rem;border-radius:999px;background:#ffe57f;color:var(--surArc);font-weight:500;pointer-events:none;opacity:.85}
 .toast{position:fixed;left:50%;bottom:calc(var(--bas) + 7rem);transform:translateX(-50%);z-index:70;background:var(--nuit2);border:1px solid var(--trait);padding:.7rem 1.2rem;border-radius:999px;font-size:.88rem;animation:fondu .3s;max-width:90vw;text-align:center}
+.plus-anciens{display:block;margin:.6rem auto 1rem;padding:.5rem 1.1rem;border-radius:999px;background:var(--verre);color:inherit;font-size:.82rem;border:1px solid rgba(255,255,255,.12)}
 </style>
 </head>
 <body>
@@ -975,7 +976,8 @@ if(DEMO){
     const ajMsg=m=>{C.messages.push({id:'m'+Math.random(),cree:Date.now(),...m});emettre('messages')};
     return {
       connexion:cb=>setTimeout(()=>cb(ME),200),seConnecter:async()=>{},oublie:async()=>{},deconnecter:async()=>location.reload(),
-      ecouterMessages:cb=>ecoute('messages',()=>cb(C.messages.slice())),
+      ecouterMessages:cb=>ecoute('messages',()=>cb(C.messages.slice(),!C.anciensLus)),
+      async messagesAnciens(){C.anciensLus=true;const t=now-86400e3*30;return {liste:[{id:'old1',de:ELLE,texte:'Ancien message du mois dernier 💌',cree:t},{id:'old2',de:ME,texte:'Je m\'en souviens 😊',cree:t+60e3}],fin:true}},
       async envoyer(m){ajMsg(m);if(m.de===ME&&!m.plan){
         setTimeout(()=>{C.etat[ELLE]={...C.etat[ELLE],vu:Date.now(),ecrit:Date.now(),enLigne:Date.now()};emettre('etat')},700);
         setTimeout(()=>{C.etat[ELLE].ecrit=0;emettre('etat');ajMsg({de:ELLE,texte:hasard(["Moi aussi je t'aime 🥹","Hihi 🙈","T'es trop mignon","😘😘"])})},2600)}},
@@ -1037,13 +1039,20 @@ if(DEMO){
   const app=initializeApp(CONFIG.firebase),auth=A.getAuth(app),fs=F.getFirestore(app);
   const ts=(d,f)=>{const v=d.get(f,{serverTimestamps:'estimate'});return v&&v.toMillis?v.toMillis():(v||Date.now())};
   const err=e=>toast('Erreur : '+e.code);
+  let curseurAncien=null;
   const docs=(s,f)=>s.docs.map(d=>({id:d.id,...d.data(),...(f?{[f]:ts(d,f)}:{})}));
   DB={
     connexion:cb=>A.onAuthStateChanged(auth,u=>cb(u?u.email.toLowerCase():null)),
     seConnecter:(e,m)=>A.signInWithEmailAndPassword(auth,e,m),
     oublie:e=>{auth.languageCode='fr';return A.sendPasswordResetEmail(auth,e)},
     deconnecter:()=>A.signOut(auth),
-    ecouterMessages:cb=>F.onSnapshot(F.query(F.collection(fs,'messages'),F.orderBy('cree','desc'),F.limit(300)),s=>cb(docs(s,'cree').reverse()),err),
+    ecouterMessages:cb=>F.onSnapshot(F.query(F.collection(fs,'messages'),F.orderBy('cree','desc'),F.limit(300)),s=>{if(!curseurAncien)curseurAncien=s.docs[s.docs.length-1]||null;cb(docs(s,'cree').reverse(),s.size>=300)},err),
+    async messagesAnciens(){
+      if(!curseurAncien)return {liste:[],fin:true};
+      const s=await F.getDocs(F.query(F.collection(fs,'messages'),F.orderBy('cree','desc'),F.startAfter(curseurAncien),F.limit(200)));
+      if(s.size)curseurAncien=s.docs[s.docs.length-1];
+      return {liste:docs(s,'cree').reverse(),fin:s.size<200};
+    },
     envoyer:m=>F.addDoc(F.collection(fs,'messages'),{...m,cree:F.serverTimestamp()}),
     reagir:(id,e,em)=>F.updateDoc(F.doc(fs,'messages',id),new F.FieldPath('reactions',e),em||F.deleteField(),'coeurs',F.arrayRemove(e)),
     modifier:(id,o)=>F.updateDoc(F.doc(fs,'messages',id),o),
@@ -1113,7 +1122,7 @@ if(DEMO)$('#bandeauDemo').classList.remove('cache');
 const trouve=(obj,e)=>{const k=Object.keys(obj).find(k=>k.toLowerCase()===e);return k?obj[k]:null};
 const nom=e=>trouve(CONFIG.personnes,e)||'?';
 // ---------- Mises à jour : nouvelle version => reconnexion obligatoire ----------
-const VERSION_APP='2026-12-11-9';
+const VERSION_APP='2026-12-17-1';
 let versionVue=null;try{versionVue=localStorage.getItem('nd-version')}catch(_){}
 const majImposee=!DEMO&&versionVue!==VERSION_APP;
 async function verifierMaj(){
@@ -1174,6 +1183,17 @@ function verrouiller(suite){
 /* =====================================================================
    Démarrage
    ===================================================================== */
+let anciens=[],anciensFin=false,plusAnciensDispo=false,chargeAnciens=false;
+async function chargerAnciens(){
+  if(chargeAnciens||anciensFin)return;chargeAnciens=true;
+  const b=$('#plusAnciens');if(b)b.textContent='Chargement…';
+  try{const r=await DB.messagesAnciens();const ids=new Set(anciens.map(m=>m.id).concat(messages.map(m=>m.id)));
+    const h0=fil.scrollHeight,t0=fil.scrollTop;
+    anciens=r.liste.filter(m=>!ids.has(m.id)).concat(anciens);anciensFin=r.fin;plusAnciensDispo=!r.fin;
+    afficherMessages(messages.length);fil.scrollTop=fil.scrollHeight-h0+t0;
+  }catch(e){console.error(e);toast('Impossible de charger les anciens messages 😢')}
+  finally{chargeAnciens=false}
+}
 let ongletActif='o-msg',messages=[],etatElle={},nonLus=0,listesPerso={};
 function demarrer(){
   $('#nomAutre').textContent=nom(ELLE);$('#avatar').textContent=nom(ELLE)[0];
@@ -1185,7 +1205,7 @@ function demarrer(){
   DB.ecouterEtat(MOI,e=>majAvatar('#monAvatar',e.photo,nom(MOI)));
   $('#monNom').textContent=nom(MOI);
   setInterval(majStatut,4000);
-  DB.ecouterMessages(m=>{const avant=messages.length;messages=m;afficherMessages(avant);afficherAlbums()});
+  DB.ecouterMessages((m,plein)=>{const avant=messages.length;messages=m;if(plein&&!anciensFin&&!anciens.length)plusAnciensDispo=true;afficherMessages(avant);afficherAlbums()});
   DB.ecouterListes(l=>{listesPerso=l;afficherCartes()});
   DB.ecouterAlbums(a=>{albums=a;afficherAlbums()});
   DB.ecouterMedias(m=>{medias=m;afficherAlbums()});
@@ -1262,10 +1282,12 @@ function htmlMedia(md,cls='media'){
     ?`<video src="${esc(md.url)}#t=0.1" playsinline muted preload="metadata"></video><span class="lect">▶</span>`
     :`<img src="${esc(viaRelais(md.url))}" loading="lazy" alt="">`}</div>`;
 }
-function afficherMessages(avant){
+function surveillerHaut(){if(fil.dataset.haut)return;fil.dataset.haut=1;fil.addEventListener('scroll',()=>{if(fil.scrollTop<60&&plusAnciensDispo)chargerAnciens()},{passive:true})}
+function afficherMessages(avant){surveillerHaut();
   const enBas=fil.scrollHeight-fil.scrollTop-fil.clientHeight<120;
-  let h='',jp='';
-  messages.forEach(m=>{
+  let h=plusAnciensDispo?'<button type="button" id="plusAnciens" class="plus-anciens">⬆️ Voir les messages plus anciens</button>':'',jp='';
+  const vusIds=new Set(messages.map(m=>m.id));
+  anciens.filter(m=>!vusIds.has(m.id)).concat(messages).forEach(m=>{
     const j=new Date(m.cree).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
     if(j!==jp){h+=`<div class="jour-sep">${j}</div>`;jp=j}
     if(m.plan){h+=`<div class="plan-msg">${esc(m.texte)}</div>`;return}
@@ -1279,6 +1301,7 @@ function afficherMessages(avant){
     h+=`<div class="msg ${c}" data-id="${esc(m.id)}">${corps}${ems.length&&!m.supprime?`<span class="reac">${[...new Set(ems)].join('')}${ems.length>1?`<small style="font-size:.7rem;margin-left:2px">${ems.length}</small>`:''}</span>`:''}<span class="heure">${m.modifie&&!m.supprime?'modifié · ':''}${hhmm(m.cree)}</span></div>`;
   });
   fil.innerHTML=h;afficherVu();
+  const pa=$('#plusAnciens');if(pa)pa.onclick=chargerAnciens;
   const nouveaux=messages.slice(avant).filter(m=>m.de!==MOI);
   if(avant&&nouveaux.length){
     if(ongletActif!=='o-msg'||document.hidden){nonLus+=nouveaux.length;const p=$('#pMsg');p.textContent=nonLus;p.classList.remove('cache')}
