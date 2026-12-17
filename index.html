@@ -1122,7 +1122,7 @@ if(DEMO)$('#bandeauDemo').classList.remove('cache');
 const trouve=(obj,e)=>{const k=Object.keys(obj).find(k=>k.toLowerCase()===e);return k?obj[k]:null};
 const nom=e=>trouve(CONFIG.personnes,e)||'?';
 // ---------- Mises à jour : nouvelle version => reconnexion obligatoire ----------
-const VERSION_APP='2026-12-17-1';
+const VERSION_APP='2026-12-17-2';
 let versionVue=null;try{versionVue=localStorage.getItem('nd-version')}catch(_){}
 const majImposee=!DEMO&&versionVue!==VERSION_APP;
 async function verifierMaj(){
@@ -1184,6 +1184,9 @@ function verrouiller(suite){
    Démarrage
    ===================================================================== */
 let anciens=[],anciensFin=false,plusAnciensDispo=false,chargeAnciens=false;
+function tousMessages(){const v=new Set(messages.map(m=>m.id));return anciens.filter(m=>!v.has(m.id)).concat(messages)}
+// Pour l'album de la discussion : récupère tout l'historique (photos et vidéos comprises)
+async function chargerToutHistorique(){let n=0;while(!anciensFin&&n++<50){const avant=anciens.length;await chargerAnciens();if(anciens.length===avant&&!anciensFin)break}afficherAlbums()}
 async function chargerAnciens(){
   if(chargeAnciens||anciensFin)return;chargeAnciens=true;
   const b=$('#plusAnciens');if(b)b.textContent='Chargement…';
@@ -1793,7 +1796,7 @@ function afficherAlbums(){
     const al=albumOuvert==='chat'?{titre:'Envoyés dans la discussion',date:null}:albumOuvert==='instants'?{titre:'⚡ Nos instants',date:null}:albums.find(a=>a.id===albumOuvert);
     if(!al){albumOuvert=null;return afficherAlbums()}
     const items=(albumOuvert==='chat'
-      ?messages.filter(m=>m.media&&m.media.type!=='audio').map(m=>({url:m.media.url,type:m.media.type,prise:m.cree,ajout:m.cree,par:m.de,dessin:m.media.dessin}))
+      ?tousMessages().filter(m=>m.media&&m.media.type!=='audio').map(m=>({url:m.media.url,type:m.media.type,prise:m.cree,ajout:m.cree,par:m.de,dessin:m.media.dessin}))
       :medias.filter(m=>m.album===albumOuvert)).sort((a,b)=>(a.prise||a.ajout)-(b.prise||b.ajout));
     const groupes={};items.forEach(m=>{const k=cle(new Date(m.prise||m.ajout));(groupes[k]=groupes[k]||[]).push(m)});
     z.innerHTML=`<button class="retour" data-act="retour">← Tous les albums</button>
@@ -1809,7 +1812,7 @@ function afficherAlbums(){
   }
   const couv=id=>{const m=medias.filter(x=>x.album===id&&x.type==='image').sort((a,b)=>a.ajout-b.ajout)[0];return m?`style="background-image:url('${esc(m.url)}')"`:''};
   const nb=id=>medias.filter(x=>x.album===id).length;
-  const chat=messages.filter(m=>m.media&&m.media.type!=='audio');
+  const chat=tousMessages().filter(m=>m.media&&m.media.type!=='audio');
   z.innerHTML=`<div class="titre-jour"><small>Nos sorties, nos souvenirs</small><h2>Nos albums</h2></div>
     <div class="albums">
       <button class="album nouvel-album" data-act="nouveau"><span>＋</span>Nouvelle sortie</button>
@@ -1820,7 +1823,7 @@ function afficherAlbums(){
 }
 $('#albumZone').addEventListener('click',async e=>{
   const c=e.target.closest('.case');if(c)return ouvrirMedia(c.dataset.url,c.dataset.type,c.dataset.leg);
-  const a=e.target.closest('[data-album]');if(a){albumOuvert=a.dataset.album;afficherAlbums();$('#albumZone').scrollTop=0;return}
+  const a=e.target.closest('[data-album]');if(a){albumOuvert=a.dataset.album;afficherAlbums();$('#albumZone').scrollTop=0;if(albumOuvert==='chat'&&!anciensFin&&plusAnciensDispo)chargerToutHistorique();return}
   const b=e.target.closest('[data-act]');if(!b)return;
   const act=b.dataset.act;
   if(act==='nouveau'){creation=true;afficherAlbums()}
