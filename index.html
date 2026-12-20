@@ -20,6 +20,9 @@
    ✎  CONFIGURATION — à remplir une seule fois (voir le guide)
    ===================================================================== */
 const CONFIG = {
+  // Comptes désactivés : ils ne peuvent plus ouvrir l'appli (retirer l'adresse pour réactiver).
+  desactives: ["diovana2304@gmail.com"],
+
   // 1) Collé depuis Firebase : Paramètres du projet → Vos applications → Config
   firebase: {
     apiKey: "AIzaSyACly8zDeBURMhqW481zNqEmA_WrvrtIVg",
@@ -1122,7 +1125,7 @@ if(DEMO)$('#bandeauDemo').classList.remove('cache');
 const trouve=(obj,e)=>{const k=Object.keys(obj).find(k=>k.toLowerCase()===e);return k?obj[k]:null};
 const nom=e=>trouve(CONFIG.personnes,e)||'?';
 // ---------- Mises à jour : nouvelle version => reconnexion obligatoire ----------
-const VERSION_APP='2026-12-17-2';
+const VERSION_APP='2026-12-20-1';
 let versionVue=null;try{versionVue=localStorage.getItem('nd-version')}catch(_){}
 const majImposee=!DEMO&&versionVue!==VERSION_APP;
 async function verifierMaj(){
@@ -1138,6 +1141,7 @@ DB.connexion(email=>{
   if(!email){try{localStorage.setItem('nd-version',VERSION_APP)}catch(_){};versionVue=VERSION_APP;$('#connexion').classList.remove('cache');$('#appli').classList.add('cache');return}
   const liste=Object.keys(CONFIG.personnes).map(e=>e.toLowerCase());
   if(!liste.includes(email)){toast("Cet espace est réservé à nous deux 💕");DB.deconnecter();return}
+  if((CONFIG.desactives||[]).map(e=>e.toLowerCase()).includes(email)){$('#erreurConnexion').textContent='Ce compte est désactivé.';toast('Ce compte est désactivé.');DB.deconnecter();return}
   MOI=email;ELLE=liste.find(e=>e!==email);
   $('#connexion').classList.add('cache');
   verrouiller(()=>{$('#appli').classList.remove('cache');demarrer()});
